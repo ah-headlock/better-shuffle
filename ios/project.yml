@@ -1,0 +1,68 @@
+# Generate the Xcode project with:  xcodegen generate
+# (install XcodeGen once with:  brew install xcodegen)
+name: BetterShuffle
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Set this to your Apple Developer Team ID (Xcode > Settings > Accounts),
+    # or pick your team in Xcode's Signing & Capabilities tab after generating.
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  BetterShuffle:
+    type: application
+    platform: iOS
+    sources:
+      - BetterShuffle
+    settings:
+      base:
+        # Change "com.example" to something unique to you, e.g. com.yourname
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.bettershuffle
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: BetterShuffle/Info.plist
+      properties:
+        CFBundleDisplayName: Better Shuffle
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.bettershuffle.refresh
+
+  BetterShuffleTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - BetterShuffleTests
+    dependencies:
+      - target: BetterShuffle
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.bettershuffle.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  BetterShuffle:
+    build:
+      targets:
+        BetterShuffle: all
+        BetterShuffleTests: [test]
+    test:
+      targets:
+        - BetterShuffleTests

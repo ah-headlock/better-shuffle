@@ -1,0 +1,26 @@
+{
+  "client_id": "PASTE_YOUR_CLIENT_ID_HERE",
+  "redirect_uri": "http://127.0.0.1:8888/callback",
+
+  "playlists": [
+    { "source": "https://open.spotify.com/playlist/REPLACE_ME", "target_name": "Car Mix (Better Shuffle)" },
+    { "source": "liked", "target_name": "Liked Songs (Better Shuffle)" }
+  ],
+
+  "artist_gap": 4,
+  "album_gap": 2,
+  "max_tracks": 500,
+  "bury_after_net_skips": 3,
+  "skip_detection_max_jump": 5,
+  "quiet_minutes": 20,
+  "resume_anchor": true,
+  "rebuild_every_hours": 24,
+
+  "weights": {
+    "staleness_boost": 1.0,
+    "staleness_days": 180,
+    "fresh_boost": 3.0,
+    "fresh_days": 30,
+    "skip_penalty": 0.7
+  }
+}

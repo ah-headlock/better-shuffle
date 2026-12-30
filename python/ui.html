@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Better Shuffle</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1f1230);--ink:light-dark(#24123a,#fbeefd);--soft:light-dark(#6b5b7d,#bda9cf);--line:light-dark(#e6deee,#3d2a55);--band:light-dark(#ffc233,#ffb81f);--on:#24123a;--act:light-dark(#5b2ee5,#b79bff);--onact:light-dark(#fff,#1f1230);--hot:light-dark(#c81e5b,#ff7ba6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,p,ol,ul{margin:0;padding:0}h2{font-size:20px;line-height:1.2;font-weight:700}li{list-style:none}
+.in{max-width:1180px;margin:auto;padding-inline:clamp(16px,3.5vw,40px)}
+button,.btn{font:500 16px/1.2 Rubik,"Segoe UI",sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:1.5px solid currentColor;background:none;color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{opacity:.5;cursor:default}button.main{background:var(--act);color:var(--onact);border-color:var(--act)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+input,select{font:16px Rubik,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--soft);background:var(--bg);color:var(--ink);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.soft{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.band{background:var(--band);color:var(--on);padding-top:26px;overflow:hidden}
+.band :focus-visible{outline-color:var(--on)}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.band button.main{background:var(--on);color:#fff;border-color:var(--on)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.tabs:empty{display:none}.tabs button{border-radius:99px;padding:8px 16px}.tabs [aria-pressed=true]{background:#fff}
+#say{margin-top:10px;min-height:24px;font-weight:500}
+.shelf{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding:18px max(clamp(16px,3.5vw,40px),calc((100vw - 1100px)/2)) 0;height:350px;scrollbar-width:thin;scrollbar-color:var(--on) transparent}
+.shelf li{flex:none;width:38px;border-radius:4px 4px 0 0;padding:14px 0 10px;writing-mode:vertical-rl;display:flex;align-items:center;gap:10px;font-size:14px;line-height:1;white-space:nowrap;overflow:hidden;transition:translate .18s}
+.shelf li:hover{translate:0 -8px}.shelf b{font-weight:700;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}.shelf span{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;max-width:45%}
+.board{height:10px;background:var(--on)}
+</style>
+<header class="band">
+  <div class="in">
+    <div class="top"><h1>Better Shuffle</h1><button class="main" id="go" hidden>Reshuffle now</button></div>
+    <div class="tabs" id="tabs"></div>
+    <p id="say" role="status" aria-live="polite">Opening…</p>
+  </div>
+  <ol class="shelf" id="shelf" aria-label="Songs coming up, in order"></ol>
+  <div class="board"></div>
+</header>
+
+<style>
+#oops{background:var(--hot);color:var(--bg);padding-block:12px}#oops .in{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}#oops p{flex:1 1 300px;overflow-wrap:anywhere}
+</style>
+<div id="oops" role="alert" hidden><div class="in"><p id="oopsText"></p><div class="row"><button id="oopsLogin">Connect Spotify again</button><button id="oopsClose">Dismiss</button></div></div></div>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px clamp(28px,5vw,72px);padding-block:36px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(64px,10vw,104px);font-weight:800;line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.bar{height:14px;border-radius:7px;background:var(--line);margin:18px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--act);transition:width .5s}
+#skips{margin-top:12px}#skips li{display:flex;gap:16px;justify-content:space-between;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}#skips li>div{overflow-wrap:anywhere}#skips small{display:block;font-size:14px;color:var(--soft)}#skips strong{flex:none;color:var(--hot);font-weight:700}
+</style>
+<main id="main" hidden>
+  <div class="in cols" id="list">
+    <section>
+      <p class="big" id="left"></p><p id="leftText" style="font-size:20px;font-weight:500"></p>
+      <div class="bar"><i id="fill"></i></div><p class="soft" id="round"></p>
+      <div class="row" style="margin-top:20px"><a class="btn" id="open" target="_blank" rel="noopener">Open in Spotify</a><button id="fresh">Start a new round</button><button id="stop">Stop shuffling</button></div>
+      <p class="soft" style="margin-top:14px">Play the copy with Spotify's shuffle off.</p>
+    </section>
+    <section><h2>Most skipped</h2><ul id="skips"></ul></section>
+  </div>
+<style>
+.foot{border-top:1px solid var(--line);padding-block:32px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px clamp(28px,5vw,72px)}
+@media(max-width:760px){.foot{grid-template-columns:minmax(0,1fr)}}
+#log{margin-top:10px}#log li{padding:3px 0;overflow-wrap:anywhere}
+form{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:10px 16px;align-items:center;margin-top:14px}form button{justify-self:start}
+</style>
+  <div class="in foot">
+    <section><h2>Last run</h2><p class="soft" id="when"></p><ul id="log"></ul>
+      <div class="row" style="margin-top:20px"><button id="add">Add a playlist</button><button id="again">Spotify connection</button></div></section>
+    <section><h2>Settings</h2>
+      <form id="set">
+        <label for="every">Reshuffle automatically</label><select id="every"><option value="0">Off</option><option value="15">Every 15 min</option><option value="30">Every 30 min</option><option value="60">Every hour</option></select>
+        <label for="artist_gap">Songs between the same artist</label><input type="number" id="artist_gap" min="0" max="20" required>
+        <label for="album_gap">Songs between the same album</label><input type="number" id="album_gap" min="0" max="20" required>
+        <label for="max_tracks">Songs in the copy</label><input type="number" id="max_tracks" min="50" max="5000" required>
+        <label for="bury_after_net_skips">Skips before a song goes to the end (0 is never)</label><input type="number" id="bury_after_net_skips" min="0" max="20" required>
+        <label for="quiet_minutes">Minutes to wait after you stop listening</label><input type="number" id="quiet_minutes" min="0" max="240" required>
+        <button class="main" id="save" disabled>Save settings</button>
+      </form></section>
+  </div>
+</main>
+
+<style>
+dialog{border:0;border-radius:16px;padding:24px;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);background:var(--bg);color:var(--ink)}dialog::backdrop{background:#1a0d2acc}
+dialog p{margin:8px 0 18px}#picks{max-height:46vh;overflow:auto;margin:14px 0}#picks button{width:100%;justify-content:space-between;text-align:start;border-width:0 0 1px;border-color:var(--line);border-radius:0;padding-inline:4px}#picks small{color:var(--soft);font-size:14px;flex:none;max-width:50%}
+</style>
+<style>
+#setup{width:min(640px,calc(100vw - 32px));padding:0}#setup form,#setup .pad{display:block;margin:0;padding:26px 28px}#setup .pad{background:var(--band);color:var(--on)}#setup h2{font-size:28px;font-weight:800;letter-spacing:-.01em}#setup .pad p{margin:6px 0 0}
+#steps{counter-reset:s;margin-bottom:22px}#steps li{counter-increment:s;position:relative;padding:0 0 18px 48px}#steps li::before{content:counter(s);position:absolute;left:0;top:-3px;width:32px;height:32px;border-radius:50%;background:var(--act);color:var(--onact);font-weight:700;display:grid;place-items:center}
+#steps .row{margin-top:8px}#steps code{overflow-wrap:anywhere;font:15px Consolas,monospace;background:var(--line);padding:10px 12px;border-radius:8px;flex:1 1 260px}
+#setup label{display:block;font-weight:700;margin-bottom:6px}#setupErr{color:var(--hot);font-weight:500;margin:12px 0 0;overflow-wrap:anywhere}#setup .end{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}#connect{flex:1 1 220px;min-height:52px;font-size:18px}
+</style>
+<dialog id="setup" aria-labelledby="setupHead">
+  <div class="pad"><h2 id="setupHead">Connect your Spotify account</h2><p>Spotify asks everyone who uses a tool like this to register it under their own account. You do it once, it takes about five minutes, and you need Spotify Premium.</p></div>
+  <form id="setupForm" novalidate>
+    <ol id="steps">
+      <li><strong>Open the Spotify developer dashboard</strong> and log in with your normal Spotify account.<div class="row"><button type="button" id="dash">Open the dashboard</button></div></li>
+      <li>Choose <strong>Create app</strong>. Any name and description will do, such as "My shuffle".</li>
+      <li>Under <strong>Redirect URIs</strong>, paste this exactly as shown, then choose <strong>Add</strong>.<div class="row"><code id="uri">http://127.0.0.1:8888/callback</code><button type="button" id="copyUri">Copy</button></div></li>
+      <li>Tick <strong>Web API</strong>, accept the terms, and choose <strong>Save</strong>.</li>
+      <li>Copy the <strong>Client ID</strong> from your new app's page and paste it below. You don't need the client secret.</li>
+    </ol>
+    <label for="cid">Client ID</label><input id="cid" spellcheck="false" autocomplete="off" placeholder="32 letters and numbers">
+    <p id="setupErr" role="alert" hidden></p>
+    <div class="row end"><button class="main" id="connect">Connect Spotify</button><button type="button" id="setupClose">Close</button></div>
+    <p class="soft" id="setupNote" style="margin:12px 0 0">Your browser opens so you can approve it. Your login stays on this PC.</p>
+  </form>
+</dialog>
+<dialog id="ask" aria-labelledby="askHead"><h2 id="askHead"></h2><p id="askText"></p><div class="row" id="askBtns"></div></dialog>
+<dialog id="pick" aria-labelledby="pickHead"><h2 id="pickHead">Add a playlist</h2><input id="find" type="search" placeholder="Find a playlist" aria-label="Find a playlist" style="margin-top:14px"><ul id="picks"></ul><button id="pickClose">Close</button></dialog>
+
+<script type="module">
+{
+const $=i=>document.getElementById(i), el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const TOKEN="__TOKEN__", NUM=["artist_gap","album_gap","max_tracks","bury_after_net_skips","quiet_minutes"];
+const INK=[["#24123a","#fff"],["#5b2ee5","#fff"],["#fff","#24123a"],["#c81e5b","#fff"],["#0b6e6a","#fff"],["#f7a8c4","#24123a"],["#1f55c9","#fff"],["#8a3b12","#fff"],["#bfe3dc","#24123a"]];
+let data=null, sel=store.get("sel"), busy=false, dirty=false, connecting=false, all=[];
+
+const say=t=>$("say").textContent=t;
+const tidy=m=>m.replace(/ ?Run:.*$/,"");
+const fail=m=>{$("oopsText").textContent=tidy(m);$("oopsLogin").hidden=!/login has expired|Not authorised/.test(m);$("oops").hidden=false};
+async function call(action,input){
+  let r;try{r=await fetch("/api/"+action,{method:"POST",headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:JSON.stringify(input||{})})}
+  catch{throw Error("Better Shuffle has closed. Close this window and open the app again.")}
+  const j=await r.json();if(!j.ok)throw Object.assign(Error(j.error),{cancelled:j.cancelled});return j}
+
+async function work(text,fn){
+  if(busy)return false;busy=true;lock();say(text);$("oops").hidden=true;
+  try{await fn();return true}catch(e){fail(e.message);return false}finally{busy=false;lock();if(data)draw()}}
+function lock(){for(const i of ["go","fresh","stop","add","again"])$(i).disabled=busy;$("save").disabled=busy||!dirty}
+const act=(text,action,input)=>work(text,async()=>{data=await call(action,input)});
+
+function draw(){
+  const ready=data.client_id&&data.connected;$("main").hidden=!ready;$("go").hidden=!ready||!data.playlists.length;
+  if(!ready){$("tabs").replaceChildren();blank();say("Your playlists, shuffled properly.");openSetup();return}
+  let cur=data.playlists.find(p=>p.key===sel)||data.playlists[0];sel=cur?.key;
+  $("tabs").replaceChildren(...(data.playlists.length>1?data.playlists.map(p=>{const b=el("button",p.summary?.name||p.copy_name||"New playlist");b.setAttribute("aria-pressed",p.key===sel);b.onclick=()=>{sel=p.key;store.set("sel",sel);draw()};return b}):[]));
+  $("list").hidden=!cur;
+  const s=cur?.summary;
+  if(!cur){say("Add a playlist to get started.");blank()}
+  else if(!s){say("Ready. Press Reshuffle now to build the shelf.");blank()}
+  else{if(!busy)say(`${s.name}: ${s.next.length?"coming up next":"every song has been heard this round"}`);spines(s.next)}
+  for(const i of ["left","leftText","round","open"])$(i).hidden=!s;document.querySelector(".bar").hidden=!s;
+  if(s){$("left").textContent=s.left.toLocaleString();$("leftText").textContent=`of ${s.total.toLocaleString()} songs still to hear`;
+    $("fill").style.width=(s.total?100*(s.total-s.left)/s.total:0)+"%";
+    $("round").textContent=`Round ${s.round}`+(s.built?`, reshuffled ${when(new Date(s.built))}`:"")+(s.buried?`. ${s.buried} skipped too often, sent to the end`:"");
+    $("open").hidden=!s.copy;if(s.copy)$("open").href="https://open.spotify.com/playlist/"+encodeURIComponent(s.copy)}
+  $("skips").replaceChildren(...(s?.skipped.length?s.skipped.map(t=>{const li=el("li"),d=el("div",t.title);d.append(el("small",t.artist+(t.buried?", sent to the end":"")));li.append(d,el("strong",t.skips+(t.skips===1?" skip":" skips")));return li}):[el("li","No skips yet. They show up here after you've listened to the copy.","soft")]));
+  const l=data.last;$("when").textContent=l?when(new Date(l.when.replace(" ","T"))):"Not run yet";$("log").replaceChildren(...(l?.lines||[]).map(x=>el("li",x)));
+  if(!dirty){for(const k of NUM)$(k).value=data.settings[k];const e=$("every"),v=String(data.every||0);if(![...e.options].some(o=>o.value===v))e.add(new Option(`Every ${v} min`,v));e.value=v}}
+function when(d){if(isNaN(d))return"";const t=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),days=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5);return days===0?`today at ${t}`:days===1?`yesterday at ${t}`:`${d.toLocaleDateString([],{day:"numeric",month:"short"})} at ${t}`}
+const tall=i=>264+[0,26,10,38,18,32,6][i*3%7];
+function spines(list){const seen=new Map;$("shelf").replaceChildren(...list.map((t,i)=>{if(!seen.has(t.by))seen.set(t.by,seen.size%INK.length);const [b,c]=INK[seen.get(t.by)],li=el("li");li.append(el("b",t.title),el("span",t.artist));li.title=`${i+1}. ${t.title}, ${t.artist}`;li.style.cssText=`background:${b};color:${c};height:${tall(i)}px`;return li}))}
+function blank(){$("shelf").replaceChildren(...Array.from({length:30},(_,i)=>{const li=el("li");li.setAttribute("aria-hidden",true);li.style.cssText=`background:${INK[i*5%INK.length][0]};height:${tall(i)}px`;return li}))}
+
+function ask(head,text,btns){$("askHead").textContent=head;$("askText").textContent=text;$("askBtns").replaceChildren(...btns.map(([t,fn],i)=>{const b=el("button",t,i===0?"main":"");b.onclick=()=>{$("ask").close();fn?.()};return b}));$("ask").showModal()}
+const cur=()=>data.playlists.find(p=>p.key===sel), name=()=>cur().summary?.name||cur().copy_name||"this playlist";
+$("go").onclick=()=>act("Reshuffling…","run",{force:true});
+$("fresh").onclick=()=>ask(`Start a new round of ${name()}?`,"Every song counts as unheard again. Skips are remembered.",[["Start a new round",()=>act("Starting a new round…","new_round",{key:sel})],["Cancel"]]);
+$("stop").onclick=()=>ask(`Stop shuffling ${name()}?`,"Its progress will be forgotten. Your original playlist isn't touched.",[["Stop and delete the copy",()=>act("Stopping…","stop",{key:sel,delete_copy:true})],["Stop but keep the copy",()=>act("Stopping…","stop",{key:sel,delete_copy:false})],["Cancel"]]);
+$("add").onclick=()=>work("Getting your playlists…",async()=>{all=(await call("playlists")).playlists;$("find").value="";picks();$("pick").showModal()});
+function picks(){const q=$("find").value.toLowerCase();$("picks").replaceChildren(...all.filter(p=>p.name.toLowerCase().includes(q)).map(p=>{const li=el("li"),b=el("button",p.name);b.disabled=p.added||!p.mine;if(p.added||!p.mine)b.append(el("small",p.added?"Added":"Not yours, copy it first"));b.onclick=async()=>{$("pick").close();const first=!data.playlists.length;sel=null;
+  if(await act(`Adding ${p.name}…`,"add",{source:p.source,name:p.name})){sel=data.playlists.at(-1).key;store.set("sel",sel);draw();
+    if(first&&!data.every)ask("Keep it fresh automatically?","Better Shuffle can check what you've listened to and reshuffle in the background every 30 minutes, even with this window closed. You can change this in Settings.",[["Yes, every 30 minutes",()=>act("Turning it on…","schedule",{every:30})],["Not now"]])}};li.append(b);return li}))}
+$("find").oninput=picks;$("pickClose").onclick=()=>$("pick").close();
+$("set").oninput=()=>{dirty=true;lock()};
+$("set").onsubmit=e=>{e.preventDefault();work("Saving…",async()=>{
+  const every=+$("every").value,vals=Object.fromEntries(NUM.map(k=>[k,+$(k).value]));
+  data=await call("set_settings",vals);if(every!==(data.every||0))data=await call("schedule",{every});dirty=false})};
+function setupErr(m){$("setupErr").textContent=m?tidy(m):"";$("setupErr").hidden=!m}
+function openSetup(){if($("setup").open)return;setupErr();$("setupClose").textContent="Close";$("setupClose").hidden=!(data.client_id&&data.connected);$("setup").showModal();$("setup").scrollTop=0}
+$("setup").oncancel=e=>{if(connecting||!(data?.client_id&&data?.connected))e.preventDefault()};
+$("dash").onclick=()=>call("open",{url:"https://developer.spotify.com/dashboard"}).catch(e=>setupErr(e.message));
+$("copyUri").onclick=async()=>{try{await navigator.clipboard.writeText($("uri").textContent);$("copyUri").textContent="Copied"}catch{getSelection().selectAllChildren($("uri"));$("copyUri").textContent="Press Ctrl+C"}setTimeout(()=>$("copyUri").textContent="Copy",2500)};
+$("setupClose").onclick=()=>connecting?call("cancel_connect").catch(()=>{}):$("setup").close();
+$("setupForm").onsubmit=async e=>{e.preventDefault();if(connecting)return;setupErr();
+  const id=$("cid").value.trim();
+  if(!/^[0-9a-f]{32}$/i.test(id)){setupErr(id?"That doesn't look like a Client ID. It's 32 letters and numbers.":"Paste your Client ID first.");$("cid").focus();return}
+  connecting=busy=true;$("connect").disabled=$("cid").disabled=true;$("connect").textContent="Waiting for Spotify…";$("setupClose").hidden=false;$("setupClose").textContent="Cancel";
+  let done=false;
+  try{data=await call("set_client",{client_id:id});data=await call("connect");done=true}catch(x){if(!x.cancelled)setupErr(x.message)}
+  connecting=busy=false;$("connect").disabled=$("cid").disabled=false;$("connect").textContent="Connect Spotify";$("setupClose").textContent="Close";$("setupClose").hidden=!(data.client_id&&data.connected);
+  if(!done)return;
+  $("setup").close();$("oops").hidden=true;lock();draw();
+  if(data.playlists.length)act("Connected. Reshuffling…","run",{force:true});else $("add").click()};
+$("again").onclick=$("oopsLogin").onclick=openSetup;
+document.addEventListener("click",e=>{const a=e.target.closest("a[href^=https]");if(a){e.preventDefault();call("open",{url:a.href}).catch(x=>fail(x.message))}});
+$("oopsClose").onclick=()=>$("oops").hidden=true;
+
+blank();
+new EventSource("/alive?t="+encodeURIComponent(TOKEN));
+const load=async()=>{if(busy)return;try{const d=await call("state");if(!busy){data=d;draw()}}catch(e){if(!data){fail(e.message);say("Something's in the way.")}}};
+await load();setInterval(()=>document.hidden||load(),60000);document.addEventListener("visibilitychange",()=>document.hidden||load());
+}
+</script>
+
+</body>
+</html>
